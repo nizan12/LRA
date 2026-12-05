@@ -75,7 +75,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bison cmake flex g++ git libncurses-dev ninja-build zlib1g-dev curl file
+            bison cmake flex g++ git libncurses-dev libpcre2-dev libssl-dev ninja-build pkg-config zlib1g-dev curl file python3
 
       - name: Cache compiled libmariadbd.so
         id: cache-mariadb
