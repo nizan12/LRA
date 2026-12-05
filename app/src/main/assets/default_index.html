@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laragon for Android</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f7f9;
+            color: #1e293b;
+        }
+        .container {
+            min-height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+        .content {
+            max-width: 680px;
+            width: 100%;
+            padding: 48px 32px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+            text-align: center;
+        }
+        .badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #e6f7f8;
+            color: #0891b2;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+        .title {
+            font-size: 52px;
+            font-weight: 700;
+            margin: 0;
+            color: #0f172a;
+        }
+        .info {
+            margin-top: 24px;
+            font-size: 16px;
+            line-height: 1.7;
+            color: #475569;
+        }
+        .info a {
+            color: #0891b2;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .info a:hover {
+            text-decoration: underline;
+        }
+        .opt {
+            margin-top: 28px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            display: inline-block;
+            padding: 10px 18px;
+            border-radius: 8px;
+            background: #0891b2;
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .btn-outline {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="content">
+        <div class="badge">Android Local Development Server</div>
+        <h1 class="title">Laragon</h1>
+        <div class="info">
+            <p>Embedded HTTP Server &amp; Auto Virtual Hosts are running on Android.</p>
+            <p>
+                Server Info: <a title="Server info" href="/?q=info">/?q=info</a>
+            </p>
+            <p>
+                Create folders in <code>www/</code> or use <strong>Quick App</strong> inside the Laragon Android app to launch projects with <code>http://&lt;name&gt;.localhost:8080</code>.
+            </p>
+        </div>
+        <div class="opt">
+            <a class="btn" href="/?q=info">View Server Info</a>
+            <a class="btn btn-outline" href="https://laragon.org/docs" target="_blank" rel="noopener">Getting Started</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

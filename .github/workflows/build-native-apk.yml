@@ -1,0 +1,178 @@
+name: Build Laragon Android Full-Stack APK (PHP + MariaDB + phpMyAdmin)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: r27c
+
+jobs:
+  build-php-arm64:
+    name: Cross-compile PHP 8.3 (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake bison flex make pkg-config re2c curl xz-utils file
+
+      - name: Cache compiled libphp.so
+        id: cache-php
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a/libphp.so
+          key: php-arm64-${{ env.NDK_VERSION }}-${{ hashFiles('native-build/build-php-arm64.sh') }}
+
+      - name: Cache Android NDK ${{ env.NDK_VERSION }}
+        if: steps.cache-php.outputs.cache-hit != 'true'
+        id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-ndk-${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}-linux
+
+      - name: Download Android NDK ${{ env.NDK_VERSION }}
+        if: steps.cache-php.outputs.cache-hit != 'true' && steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o "${{ runner.temp }}/ndk.zip" "https://dl.google.com/android/repository/android-ndk-${{ env.NDK_VERSION }}-linux.zip"
+          unzip -q "${{ runner.temp }}/ndk.zip" -d "${{ runner.temp }}"
+          rm -f "${{ runner.temp }}/ndk.zip"
+
+      - name: Compile PHP 8.3 ARM64
+        if: steps.cache-php.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ runner.temp }}/android-ndk-${{ env.NDK_VERSION }}
+        run: |
+          chmod +x native-build/build-php-arm64.sh
+          bash native-build/build-php-arm64.sh app/src/main/jniLibs/arm64-v8a
+
+      - name: Upload libphp.so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: php-arm64
+          path: app/src/main/jniLibs/arm64-v8a/libphp.so
+          if-no-files-found: error
+
+  build-mariadb-arm64:
+    name: Cross-compile MariaDB 10.11 (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bison cmake flex g++ git libncurses-dev ninja-build zlib1g-dev curl file
+
+      - name: Cache compiled libmariadbd.so
+        id: cache-mariadb
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/jniLibs/arm64-v8a/libmariadbd.so
+            app/src/main/assets/mariadb_share
+          key: mariadb-arm64-${{ env.NDK_VERSION }}-${{ hashFiles('native-build/build-mariadb-arm64.sh') }}
+
+      - name: Cache Android NDK ${{ env.NDK_VERSION }}
+        if: steps.cache-mariadb.outputs.cache-hit != 'true'
+        id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-ndk-${{ env.NDK_VERSION }}
+          key: android-ndk-${{ env.NDK_VERSION }}-linux
+
+      - name: Download Android NDK ${{ env.NDK_VERSION }}
+        if: steps.cache-mariadb.outputs.cache-hit != 'true' && steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o "${{ runner.temp }}/ndk.zip" "https://dl.google.com/android/repository/android-ndk-${{ env.NDK_VERSION }}-linux.zip"
+          unzip -q "${{ runner.temp }}/ndk.zip" -d "${{ runner.temp }}"
+          rm -f "${{ runner.temp }}/ndk.zip"
+
+      - name: Compile MariaDB 10.11 ARM64
+        if: steps.cache-mariadb.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ runner.temp }}/android-ndk-${{ env.NDK_VERSION }}
+        run: |
+          chmod +x native-build/build-mariadb-arm64.sh
+          bash native-build/build-mariadb-arm64.sh app/src/main
+
+      - name: Stage MariaDB ARM64 artifacts
+        run: |
+          rm -rf "${{ runner.temp }}/mariadb-out"
+          mkdir -p "${{ runner.temp }}/mariadb-out/jniLibs/arm64-v8a" "${{ runner.temp }}/mariadb-out/assets"
+          cp app/src/main/jniLibs/arm64-v8a/libmariadbd.so "${{ runner.temp }}/mariadb-out/jniLibs/arm64-v8a/"
+          cp -r app/src/main/assets/mariadb_share "${{ runner.temp }}/mariadb-out/assets/"
+
+      - name: Upload MariaDB ARM64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mariadb-arm64
+          path: ${{ runner.temp }}/mariadb-out
+          if-no-files-found: error
+
+  build-apk:
+    name: Assemble & Verify Full-Stack APK
+    runs-on: ubuntu-latest
+    needs: [build-php-arm64, build-mariadb-arm64]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download libphp.so
+        uses: actions/download-artifact@v4
+        with:
+          name: php-arm64
+          path: app/src/main/jniLibs/arm64-v8a
+
+      - name: Download MariaDB binaries and share assets
+        uses: actions/download-artifact@v4
+        with:
+          name: mariadb-arm64
+          path: app/src/main
+
+      - name: Verify staged native binaries
+        run: |
+          ls -lh app/src/main/jniLibs/arm64-v8a/
+          ls -lh app/src/main/assets/mariadb_share/sql/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests & build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Package & verify full-stack APK contents
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Laragon-Android-FullStack-ARM64.apk
+          jar tf Laragon-Android-FullStack-ARM64.apk | grep -E "lib/arm64-v8a/libphp\.so|lib/arm64-v8a/libmariadbd\.so|assets/phpmyadmin\.zip|assets/mariadb_share/"
+
+      - name: Upload Laragon-Android-FullStack-ARM64.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Laragon-Android-FullStack-ARM64
+          path: Laragon-Android-FullStack-ARM64.apk
+          if-no-files-found: error
